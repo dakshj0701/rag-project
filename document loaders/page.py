@@ -1,5 +1,6 @@
 from langchain_community.document_loaders import WebBaseLoader
 
+
 url="https://kiit.ac.in/"
 
 data=WebBaseLoader(url)

@@ -18,3 +18,7 @@ __pycache__/
 
 # Temporary VS Code files
 tempCodeRunnerFile.py
+
+data-gym-cache/
+torchinductor_*/
+chroma-db/
