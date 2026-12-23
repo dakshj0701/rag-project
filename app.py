@@ -34,39 +34,39 @@ def load_llm():
 embeddings = load_embeddings()
 llm = load_llm()
 
-# --- 1. PDF Upload (same flow as YouTuber's app.py) ---
+# --- 1. PDF Upload ---
 uploaded_file = st.file_uploader("Upload a PDF book", type="pdf")
 
 if uploaded_file:
-    with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp_file:
-        tmp_file.write(uploaded_file.read())
-        file_path = tmp_file.name
-
     st.success("PDF uploaded successfully!")
 
     if st.button("Create Vector Database"):
         with st.spinner("Processing document..."):
-            loader = PyPDFLoader(file_path)
-            docs = loader.load()
+            with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp_file:
+                tmp_file.write(uploaded_file.read())
+                file_path = tmp_file.name
 
-            splitter = RecursiveCharacterTextSplitter(
-                chunk_size=1000,
-                chunk_overlap=200
-            )
-            chunks = splitter.split_documents(docs)
+            try:
+                loader = PyPDFLoader(file_path)
+                docs = loader.load()
 
-            # Recreates qdrant_db/ automatically if you deleted it
-            vectorstore = QdrantVectorStore.from_documents(
-                documents=chunks,
-                embedding=embeddings,
-                path=DB_PATH,
-                collection_name=COLLECTION_NAME,
-            )
-            vectorstore.client.close()
+                splitter = RecursiveCharacterTextSplitter(
+                    chunk_size=1000,
+                    chunk_overlap=200
+                )
+                chunks = splitter.split_documents(docs)
 
-        # Clean up temp file
-        if os.path.exists(file_path):
-            os.remove(file_path)
+                # Recreates qdrant_db/ automatically if you deleted it
+                vectorstore = QdrantVectorStore.from_documents(
+                    documents=chunks,
+                    embedding=embeddings,
+                    path=DB_PATH,
+                    collection_name=COLLECTION_NAME,
+                )
+                vectorstore.client.close()
+            finally:
+                if os.path.exists(file_path):
+                    os.remove(file_path)
 
         st.success(f"Vector database created! Stored {len(chunks)} chunks.")
 
