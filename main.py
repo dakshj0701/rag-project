@@ -1,32 +1,74 @@
 from dotenv import load_dotenv
-from langchain_groq import ChatGroq 
-from langchain_community.document_loaders import TextLoader
+from langchain_huggingface import HuggingFaceEmbeddings
+from langchain_qdrant import QdrantVectorStore
+from langchain_groq import ChatGroq
 from langchain_core.prompts import ChatPromptTemplate
-from langchain_community.document_loaders import PyPDFLoader
-from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 load_dotenv()
 
-model = ChatGroq(model="openai/gpt-oss-120b")
-
-data=PyPDFLoader("document loaders/paper.pdf")
-docs=data.load()
-
-splitter=RecursiveCharacterTextSplitter(
-    chunk_size=1000,
-    chunk_overlap=100
+embedding = HuggingFaceEmbeddings(
+    model_name="sentence-transformers/all-MiniLM-L6-v2"
 )
 
-chunks=splitter.split_documents(docs)
+llm = ChatGroq(model="openai/gpt-oss-120b")
 
-template=ChatPromptTemplate.from_messages(
-    [("system","you are an ai that summarize the text"),
-     ("human","{data}")
+vectorstore = QdrantVectorStore.from_existing_collection(
+    embedding=embedding,
+    path="qdrant_db",
+    collection_name="deeplearning"
+)
+
+retriever = vectorstore.as_retriever(
+    search_type="mmr",
+    search_kwargs={"k": 4, "fetch_k": 10, "lambda_mult": 0.5}
+)
+
+# prompt template
+prompt = ChatPromptTemplate.from_messages(
+    [
+        (
+            "system",
+            """You are a helpful AI assistant.
+
+            Use ONLY the provided context to answer the question.
+
+            If the answer is not present in the context,
+            say: "I could not find the answer in the document."
+            """
+        ),
+        (
+            "human",
+            """Context:
+{context}
+
+Question:
+{question}
+"""
+        )
     ]
 )
 
-prompt=template.format_messages(data = docs)
+print("Rag system created ")
+print("press 0 to exit ")
 
-response= model.invoke(prompt)
+while True:
+    query = input("You : ")
+    if query == "0":
+        break
 
-print(response.content)
+    docs = retriever.invoke(query)
+
+    context = "\n\n".join(
+        [doc.page_content for doc in docs]
+    )
+
+    final_prompt = prompt.invoke({
+        "context": context,
+        "question": query
+    })
+
+    response = llm.invoke(final_prompt)
+
+    print(f"\n AI: {response.content}")
+
+vectorstore.client.close()

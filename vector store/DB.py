@@ -1,8 +1,7 @@
 from dotenv import load_dotenv
 from langchain_huggingface import HuggingFaceEmbeddings
-from langchain_community.vectorstores import Chroma
+from langchain_qdrant import QdrantVectorStore
 from langchain_core.documents import Document
-from chromadb.config import Settings
 
 load_dotenv()
 
@@ -16,16 +15,11 @@ embedding = HuggingFaceEmbeddings(
     model_name="sentence-transformers/all-MiniLM-L6-v2"
 )
 
-settings = Settings(
-    chroma_api_impl="chromadb.api.segment.SegmentAPI",
-    is_persistent=True,
-    persist_directory="chroma-db"
-)
-
-vectorstore = Chroma.from_documents(
+vectorstore = QdrantVectorStore.from_documents(
     documents=docs,
     embedding=embedding,
-    client_settings=settings
+    path="qdrant_db",
+    collection_name="test_collection"
 )
 
 result = vectorstore.similarity_search(
@@ -33,4 +27,11 @@ result = vectorstore.similarity_search(
 )
 
 for r in result:
-    print(r)
+    print(r.page_content)
+    print(r.metadata)
+
+retriver = vectorstore.as_retriever()
+
+docs=retriver.invoke("Explain deep learning")
+
+vectorstore.client.close()

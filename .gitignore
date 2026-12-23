@@ -22,3 +22,10 @@ tempCodeRunnerFile.py
 data-gym-cache/
 torchinductor_*/
 chroma-db/
+
+# Vector databases
+qdrant_db/
+chroma-db/
+chroma-pdf-test/
+chroma-fresh-test/
+chroma-segment-test/
